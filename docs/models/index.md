@@ -466,6 +466,10 @@ result = await Runner.run(
 )
 ```
 
+A stable `prompt_cache_key` does not make a request cacheable or guarantee a cache hit. When generating a default key, the runner uses the first available value in this order: conversation ID, session ID, `RunConfig.group_id`, then a generated per-run value. Independent runs receive different per-run values, while a resumed run preserves the value stored in its `RunState`. Cache reuse still requires the same rendered prefix at an eligible breakpoint, and that prefix must meet the model's minimum cacheable length. For GPT-5.6 and later, `prompt_cache_key` separates cache accounting rather than improving cache routing. See the [OpenAI prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current model-specific behavior.
+
+`Agent.as_tool()` uses the same runner and model request path for its nested run. The `session` passed to `Agent.as_tool()` supplies the nested history, and its session ID controls cache-key grouping when no conversation ID takes precedence; a custom `Session` implementation does not itself disable prompt caching for the nested run. When diagnosing misses, compare the reusable prefix at eligible breakpoints rather than only the total input-token count or `prompt_cache_key`, and inspect both `cached_tokens` and `cache_write_tokens` in the response usage. If otherwise equivalent SDK requests still miss, replay the captured request through the direct Responses API to separate SDK request construction from provider-side cache behavior.
+
 `prompt_cache_retention` remains available for earlier model families that use the legacy
 retention control. Do not combine a direct `ModelSettings` field with the same key in
 `extra_args`.
